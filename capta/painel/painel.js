@@ -2343,6 +2343,47 @@
    * pelo servidor e aparece uma vez só, aqui, para você copiar e mandar.
    */
   /*
+   * O painel de demonstracao, para a reuniao de venda.
+   *
+   * Fica no topo do Admin porque e o que se usa com pressa, minutos antes de
+   * uma conversa com cliente. Refaz sempre a mesma conta: assim ela comeca
+   * igual toda vez, sem a conversa que foi respondida na reuniao passada, e o
+   * Admin nao enche de conta de demonstracao.
+   */
+  function cartaoDemonstracao(aoMontar) {
+    var cartao = el('div', null, 'cartao');
+    cartao.appendChild(el('div', 'Painel de demonstração', 'rotulo'));
+    cartao.appendChild(el('p', 'Monta uma loja fictícia com base preenchida, conversas em andamento e o medidor do plano andando. Nada é enviado por WhatsApp e a Meta não é tocada.', 'legenda'));
+
+    var acoes = el('div', null, 'acoes');
+    var montar = el('button', 'Montar a demonstração');
+    montar.type = 'button';
+    acoes.appendChild(montar);
+    cartao.appendChild(acoes);
+
+    var erro = el('p', null, 'erro'); erro.hidden = true; cartao.appendChild(erro);
+    cartao.appendChild(el('p', 'Refaz sempre a mesma conta: as conversas da última demonstração são apagadas.', 'hora'));
+
+    montar.addEventListener('click', function () {
+      if (!confirm('Montar a demonstração do zero?\n\nAs conversas da demonstração anterior são apagadas. Nenhuma conta de cliente é afetada.')) return;
+      erro.hidden = true;
+      montar.disabled = true;
+      api('/admin/demonstracao', { method: 'POST' })
+        .then(function (r) {
+          mostrarSenhaNova({ conta: { nome: r.nome, email: r.email }, senhaNova: r.senha });
+          if (aoMontar) aoMontar();
+        })
+        .catch(function (e) {
+          erro.textContent = e.dados && e.dados.explicacao ? e.dados.explicacao : e.message;
+          erro.hidden = false;
+        })
+        .then(function () { montar.disabled = false; });
+    });
+
+    return cartao;
+  }
+
+  /*
    * Abrir a cobranca do Atende Ai de um cliente.
    *
    * Fica num cartao proprio, e nao num botao na linha da conta, porque a
@@ -2686,6 +2727,7 @@
   /** Visao do operador: o Captapp inteiro, nao uma conta. */
   function verAdmin() {
     var alvo = pintar('Admin', 'O Captapp inteiro: assinantes, receita, inadimplência e o que precisa de atenção.');
+    alvo.appendChild(cartaoDemonstracao(function () { verAdmin(); }));
     alvo.appendChild(cartaoNovaConta(function () { verAdmin(); }));
     Promise.all([api('/admin/resumo'), api('/admin/contas')]).then(function (r) {
       var resumo = r[0];

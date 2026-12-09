@@ -34,6 +34,7 @@ import * as atendeai from './billing/atendeai.js';
 import { interpretar, temAssistente } from './atendente.js';
 import { acharLink, lerPagina, lerLoja } from './pagina.js';
 import * as whatsapp from './whatsapp.js';
+import * as demonstracao from './demonstracao.js';
 import * as agente from './agente.js';
 import { compararConstante } from './cripto.js';
 
@@ -2561,6 +2562,21 @@ app.post('/api/admin/contas', exigirOperador, async (req, res) => {
  * exigindo a senha atual, porque ali a sessao e a unica prova de identidade.
  * Aqui a prova e o login de operador, e fica no log quem fez em qual conta.
  */
+/*
+ * A conta de demonstracao.
+ *
+ * So o operador, e sempre a mesma conta, refeita do zero. Serve para abrir um
+ * painel vivo na frente de um cliente: base preenchida, conversas em estados
+ * diferentes e o medidor do plano andando. Nenhuma mensagem sai, e a Meta nao
+ * e tocada.
+ */
+app.post('/api/admin/demonstracao', exigirOperador, async (req, res) => {
+  const pronta = await demonstracao.montar();
+  log.aviso('demonstracao.pedida', { operador_id: req.conta.id });
+  // A senha aparece uma vez so, igual a criacao de conta.
+  res.json(pronta);
+});
+
 app.post('/api/admin/contas/:id/senha', exigirOperador, async (req, res) => {
   const alvo = await repo.buscarConta(req.params.id);
   if (!alvo) return res.status(404).json({ erro: 'conta nao encontrada' });
