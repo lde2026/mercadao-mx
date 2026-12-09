@@ -480,6 +480,32 @@ async function atenderMensagem(msg) {
   }
 
   const linha = await atendimento.base(conta.id);
+
+  /*
+   * Sem base, o agente nao fala.
+   *
+   * Um numero pode ser conectado antes de a base estar pronta, e e o que
+   * acontece quando se liga um numero que ja atende de verdade. Sem este
+   * corte, o agente responderia "vou confirmar com a equipe" a tudo, com
+   * cliente de verdade do outro lado, e a loja pagaria cada uma dessas
+   * respostas vazias.
+   *
+   * A conversa passa para o lojista em vez de ficar muda: ela aparece como
+   * esperando por ele, e o aviso de conversa parada leva um e-mail. Calar e
+   * marcar e melhor que falar sem saber.
+   */
+  if (!baseDaParaAtender(linha)) {
+    await repo.definirEstadoAtendimento(conta.id, atend.id, 'humano');
+    log.aviso('agente.sem_base', { conta_id: conta.id, atendimento_id: atend.id });
+    await repo.alertarUmaVezNoMes({
+      contaId: conta.id, tipo: 'agente_sem_base', gravidade: 'erro',
+      mensagem: 'Chegou mensagem no WhatsApp e a base ainda nao esta pronta.'
+        + ' O agente nao respondeu, para nao falar o que nao sabe.',
+      dados: {},
+    });
+    return;
+  }
+
   const historico = await repo.falasDaConversa(conta.id, atend.id, 12);
   // A fala que acabou de entrar ja esta no historico; a pergunta vai separada.
   const anteriores = historico.slice(0, -1);

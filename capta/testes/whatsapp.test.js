@@ -235,6 +235,37 @@ test('audio e figurinha nao somem: viram conversa com um pedido de texto', async
   assert.ok(dele, 'o lojista precisa ver que essa pessoa chamou');
 });
 
+/*
+ * Base vazia: o agente cala.
+ *
+ * Acontece de verdade quando se liga um numero que ja atende. Sem o corte, o
+ * agente responderia "vou confirmar com a equipe" a tudo, com cliente real do
+ * outro lado, e a loja pagaria cada resposta vazia.
+ */
+test('sem base pronta o agente nao responde, e passa a conversa para o lojista', async () => {
+  const semBase = await contaDeTeste('Loja Crua', 'crua@teste.local');
+  await consultar('update contas set modulo_atendimento = true where id = $1', [semBase.id]);
+  await repo.definirWhatsapp(semBase.id, { phoneId: '555000111', token: 'token-de-mentira' });
+
+  const antes = enviadas.length;
+  await entregar(evento('Voces entregam em Curitiba?', { phoneId: '555000111', de: '5541933332222' }));
+
+  assert.equal(enviadas.length, antes, 'falar sem saber custa dinheiro e queima a loja');
+
+  // A conversa nao some: ela fica esperando o lojista, que e quem sabe
+  // responder enquanto a base nao existe.
+  const conversas = await repo.listarAtendimentos(semBase.id);
+  assert.equal(conversas.length, 1);
+  assert.equal(conversas[0].estado, 'humano');
+  assert.equal(conversas[0].falas, 1, 'so a pergunta do cliente');
+
+  const alertas = await consultar(
+    `select tipo from alertas where conta_id = $1`, [semBase.id],
+  );
+  assert.ok(alertas.rows.some((a) => a.tipo === 'agente_sem_base'),
+    'o lojista precisa saber que chegou mensagem e ninguem respondeu');
+});
+
 test('sem segredo do app configurado, nada e aceito', async () => {
   const guardado = process.env.META_APP_SECRET;
   const cru = JSON.stringify(evento('oi'));
