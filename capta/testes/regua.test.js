@@ -143,12 +143,12 @@ test('o aviso muda antes de cada corte', () => {
 });
 
 test('o anual tem 20% de desconto sobre doze mensalidades', () => {
-  assert.equal(precoDoPlano('essencial'), 59);
-  assert.equal(precoDoPlano('crescimento'), 99);
+  assert.equal(precoDoPlano('essencial'), 159);
+  assert.equal(precoDoPlano('crescimento'), 990);
   // O que a pagina anuncia e o que a fatura cobra: anunciar um valor mensal e
   // cobrar outro no anual e problema de consumidor, nao de codigo.
-  assert.equal(precoDoPlano('essencial', 'anual'), 566.4);
-  assert.equal(precoDoPlano('crescimento', 'anual'), 950.4);
+  assert.equal(precoDoPlano('essencial', 'anual'), 1526.4);
+  assert.equal(precoDoPlano('crescimento', 'anual'), 9504);
 });
 
 test('a diferenca entre os dois planos e a cota de leads, e o de cima nao tem teto', () => {

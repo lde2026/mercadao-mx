@@ -18,14 +18,14 @@
 export const PLANOS = {
   essencial: {
     nome: 'Essencial',
-    mensal: 59,
+    mensal: 159,
     leadsMes: 500,
     lojas: 1,
     rastreamento: true,
   },
   crescimento: {
     nome: 'Ilimitado',
-    mensal: 99,
+    mensal: 990,
     leadsMes: null,
     lojas: 10,
     rastreamento: true,
@@ -41,15 +41,20 @@ export const PLANOS = {
  */
 export const PLANO_DE_ENTRADA = 'essencial';
 
-export const IMPLANTACAO = 699;
+export const IMPLANTACAO = 2890;
 export const DESCONTO_ANUAL = 0.2;
 
 /**
  * Implantacao: a vista com desconto, ou parcelado sem juros.
  *
- * Sem juros quer dizer sem juros de verdade: seis parcelas somam os mesmos
- * R$ 990. Quem paga de uma vez leva 10% porque o dinheiro entra hoje e nao
- * passa pelo risco de parcela que nao vem.
+ * Sem juros quer dizer sem juros de verdade: as seis parcelas somam a tabela,
+ * sem centavo a mais. Quem paga de uma vez leva 10% porque o dinheiro entra
+ * hoje e nao passa pelo risco de parcela que nao vem.
+ *
+ * O total nem sempre divide redondo por seis, e aí o centavo que sobra vai na
+ * ultima parcela em vez de ser arredondado em todas: arredondar cada uma para
+ * cima faria o parcelado custar mais que a tabela, e o cliente descobriria
+ * isso somando a fatura.
  *
  * As duas formas vivem aqui, e nao espalhadas pela rota e pela landing,
  * porque preco que a pagina anuncia diferente do que a fatura cobra e
@@ -62,12 +67,16 @@ export const FORMAS_IMPLANTACAO = ['avista', 'parcelado'];
 
 export function precoDaImplantacao(forma = 'avista') {
   if (forma === 'parcelado') {
-    const parcela = Math.round((IMPLANTACAO / PARCELAS_IMPLANTACAO) * 100) / 100;
+    const parcela = Math.floor((IMPLANTACAO / PARCELAS_IMPLANTACAO) * 100) / 100;
+    const ultima = Math.round((IMPLANTACAO - parcela * (PARCELAS_IMPLANTACAO - 1)) * 100) / 100;
     return {
       forma: 'parcelado',
       total: IMPLANTACAO,
       parcelas: PARCELAS_IMPLANTACAO,
       valorParcela: parcela,
+      // So aparece quando ela e diferente das outras. Quem divide redondo nao
+      // precisa ler sobre centavo nenhum.
+      ultimaParcela: ultima === parcela ? null : ultima,
     };
   }
   return {

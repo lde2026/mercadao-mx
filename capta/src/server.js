@@ -2121,6 +2121,9 @@ app.get('/api/financeiro', async (req, res) => {
       avista: precoDaImplantacao('avista'),
       parcelado: precoDaImplantacao('parcelado'),
       parcelasMax: PARCELAS_IMPLANTACAO,
+      // O servidor manda a conta pronta, inclusive a ultima parcela: preco que
+      // a tela calcula e preco que pode divergir da fatura.
+      parcelado: precoDaImplantacao('parcelado'),
       descontoAvista: DESCONTO_AVISTA,
     },
     uso: { leadsMes: usados, cota: req.acesso.cotaLeads, lojas: lojasConectadas, cotaLojas: req.acesso.cotaLojas },

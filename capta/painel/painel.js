@@ -2136,6 +2136,13 @@
     var antigo = alvo.querySelector('.area-fin');
     if (antigo) antigo.remove();
     var area = el('div', null, 'area-fin');
+    /*
+     * Duas tabelas de preco na mesma tela, as duas com um plano chamado
+     * Essencial, e o lojista nao sabe qual delas e a conta dele. Quem nao tem
+     * Capta ve so o plano do Atende Ai; as cobrancas continuam, porque a
+     * fatura da ativacao e do excedente cai nessa mesma lista.
+     */
+    var temCapta = !eu || !eu.modulos || eu.modulos.capta !== false;
     var a = dados.assinatura;
     var plano = a ? dados.planos[a.plano] : null;
     var uso = dados.uso;
@@ -2178,7 +2185,7 @@
       detalhe: proxima ? 'vence em ' + new Date(proxima.vence_em).toLocaleDateString('pt-BR') : (a ? 'em dia' : ''),
       rodape: { texto: dados.acesso.diasAtraso > 0 ? dados.acesso.diasAtraso + ' dias de atraso' : 'Seus leads ficam guardados sempre' },
     }));
-    area.appendChild(grade);
+    if (temCapta) area.appendChild(grade);
 
     // Planos
     var planosCx = el('div', null, 'cartao');
@@ -2213,8 +2220,7 @@
         var imp = el('div', null, 'plano-implantacao');
         imp.appendChild(el('div', '+ implantação, uma vez só:'));
         imp.appendChild(el('strong', dinheiro(dados.implantacao.avista.total) + ' à vista'));
-        imp.appendChild(el('div', 'ou ' + dados.implantacao.parcelado.parcelas + 'x de '
-          + dinheiro(dados.implantacao.parcelado.valorParcela) + ' sem juros'));
+        imp.appendChild(el('div', 'ou ' + textoDoParcelado(dados.implantacao.parcelado)));
         col.appendChild(imp);
       }
       var lista = el('ul', null, 'plano-lista');
@@ -2242,7 +2248,7 @@
     if (!dados.cobrancaAutomatica) {
       planosCx.appendChild(el('p', 'A cobrança automática ainda não está ligada nesta conta. A troca de plano vale na hora e a cobrança é combinada com a equipe do Captapp.', 'hora'));
     }
-    area.appendChild(planosCx);
+    if (temCapta) area.appendChild(planosCx);
 
     // Cobrancas
     var cobr = el('div', null, 'cartao');
@@ -2280,8 +2286,7 @@
       var avista = confirm(
         'Implantação, cobrada uma vez só.\n\n'
         + 'OK para ' + dinheiro(a.total) + ' à vista (economia de ' + dinheiro(a.economia) + ').\n'
-        + 'Cancelar para ' + pc.parcelas + 'x de ' + dinheiro(pc.valorParcela) + ' sem juros, total '
-        + dinheiro(pc.total) + '.',
+        + 'Cancelar para ' + textoDoParcelado(pc) + ', total ' + dinheiro(pc.total) + '.',
       );
       corpo.implantacao = avista ? 'avista' : 'parcelado';
     }
@@ -2646,6 +2651,17 @@
 
     cartao.appendChild(form);
     return cartao;
+  }
+
+  /*
+   * "6x de R$ 481,66" quando a ultima e R$ 481,70 seria propaganda errada por
+   * quatro centavos. O texto so cresce quando a divisao nao e redonda.
+   */
+  function textoDoParcelado(pc) {
+    var base = pc.parcelas + 'x de ' + dinheiro(pc.valorParcela);
+    if (!pc.ultimaParcela) return base + ' sem juros';
+    return (pc.parcelas - 1) + 'x de ' + dinheiro(pc.valorParcela)
+      + ' e uma de ' + dinheiro(pc.ultimaParcela) + ', sem juros';
   }
 
   function cartaoNovaConta(aoCriar) {
