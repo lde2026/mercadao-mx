@@ -52,18 +52,34 @@ test('conta que conversou vale o e-mail; conta parada nao', async () => {
     'semana zerada atras de semana zerada nao vira e-mail');
 });
 
+/*
+ * A segunda e calculada a partir de hoje, e nao escrita no teste.
+ *
+ * Com uma data fixa, as conversas criadas aqui caiam dentro da janela de sete
+ * dias naquela semana e fora dela um mes depois: o teste passava no dia em que
+ * foi escrito e quebrava sozinho sem ninguem ter mexido no codigo.
+ */
+function proximaSegunda(hora = 9) {
+  const d = new Date();
+  d.setHours(hora, 0, 0, 0);
+  const falta = (8 - d.getDay()) % 7;
+  d.setDate(d.getDate() + (falta === 0 && d <= new Date() ? 7 : falta));
+  return d;
+}
+
 test('fora da janela de segunda de manha nao sai nada', async () => {
-  const terca = new Date('2026-11-17T09:00:00');
+  const terca = new Date(proximaSegunda());
+  terca.setDate(terca.getDate() + 1);
   const fora = await tarefas.enviarResumosDaSemana(terca);
   assert.equal(fora.enviados, 0);
   assert.equal(fora.motivo, 'fora da janela');
 
-  const madrugada = new Date('2026-11-16T03:00:00');
+  const madrugada = proximaSegunda(3);
   assert.equal((await tarefas.enviarResumosDaSemana(madrugada)).motivo, 'fora da janela');
 });
 
 test('na janela, cada conta recebe uma vez so na semana', async () => {
-  const segunda = new Date('2026-11-16T09:00:00');
+  const segunda = proximaSegunda();
   const primeira = await tarefas.enviarResumosDaSemana(segunda);
   assert.ok(primeira.enviados >= 1);
 
