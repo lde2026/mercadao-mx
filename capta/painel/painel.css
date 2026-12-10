@@ -705,3 +705,17 @@ pre{background:var(--escuro);color:var(--superficie);padding:13px;border-radius:
   font-size:14px;line-height:1.5}
 .diagnostico.bom{border-color:var(--bom);background:var(--bom-fundo)}
 .diagnostico.bom .rotulo{color:var(--bom)}
+
+/* O sinal de que a resposta está vindo. Ler o site da loja mais a resposta
+   do modelo pode passar de meio minuto, e tela parada lê-se como travada. */
+.ac-pensando{display:flex;align-items:center;gap:9px;align-self:flex-start;
+  font-size:13px;color:var(--fraco);padding:4px 2px}
+/* Tres pontos: o do meio e o proprio span, os das pontas sao os pseudos.
+   Sem elemento filho nenhum, porque quem cria a bolha so cria o span. */
+.ac-pontos{width:7px;height:7px;border-radius:50%;background:var(--fraco);flex:none;
+  position:relative;margin:0 10px;animation:pulsa 1.1s infinite .15s}
+.ac-pontos::before,.ac-pontos::after{content:"";position:absolute;top:0;
+  width:7px;height:7px;border-radius:50%;background:var(--fraco);animation:pulsa 1.1s infinite}
+.ac-pontos::before{left:-10px}
+.ac-pontos::after{left:10px;animation-delay:.3s}
+@keyframes pulsa{0%,60%,100%{opacity:.25}30%{opacity:.9}}

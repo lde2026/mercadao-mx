@@ -3152,26 +3152,34 @@
     var p = atendimento.prontidao || {};
     var passo1 = Boolean(p.numero || p.solicitado);
     var passo2 = Boolean(p.base);
+    var pronto = passo1 && passo2;
 
-    var passos = el('div', null, 'passos');
-    passos.appendChild(passoUm(corpo, p, passo1));
-    passos.appendChild(passoDois(corpo, passo1, passo2));
-    corpo.appendChild(passos);
-
-    // Terminou os dois: a tela diz para onde ir, em vez de ficar sendo a
-    // primeira tela de uma conta que ja esta no ar.
-    if (passo1 && passo2) {
+    /*
+     * Terminou: o aviso vem primeiro e o chat sai.
+     *
+     * Antes a tela continuava inteira, com a conversa aberta, e logo abaixo
+     * um cartao dizendo para ir ao Assistente, que e a mesma conversa. Quem
+     * acabou de ativar lia duas vezes a mesma coisa e nao sabia se ainda
+     * faltava fazer algo ali.
+     */
+    if (pronto) {
       var fim = el('div', null, 'passo-fim');
       fim.appendChild(el('div', 'Pronto. A sua loja está ativada.', 'rotulo'));
       fim.appendChild(el('p', p.numero
         ? 'O agente está respondendo no ' + numeroBonito(p.numero) + '.'
         : 'Assim que terminarmos a verificação do número com a Meta, o agente começa a responder.', 'legenda'));
+      fim.appendChild(el('p', 'Daqui para a frente é tudo no Assistente: é lá que você ensina a IA, corrige uma resposta ou manda parar o atendimento.', 'legenda'));
       var ir = el('button', 'Ir para o Assistente');
       ir.type = 'button';
       ir.addEventListener('click', function () { location.hash = '#/assistente'; });
       fim.appendChild(ir);
       corpo.appendChild(fim);
     }
+
+    var passos = el('div', null, 'passos');
+    passos.appendChild(passoUm(corpo, p, passo1));
+    passos.appendChild(passoDois(corpo, passo1, passo2, pronto));
+    corpo.appendChild(passos);
   }
 
   function preenchidos() {
@@ -3328,12 +3336,19 @@
    * propoe a base no fim, com a confirmacao de sempre. Formulario de onze
    * campos na segunda tela de uso e onde a ativacao morre.
    */
-  function passoDois(corpo, liberado, feito) {
+  function passoDois(corpo, liberado, feito, pronto) {
     var cartao = el('div', null, 'passo' + (feito ? ' feito' : '') + (liberado ? '' : ' travado'));
     cartao.appendChild(cabecaDoPasso(2, 'Conte como a sua loja funciona', feito, !liberado));
 
     if (!liberado) {
       cartao.appendChild(el('p', 'Assim que o número estiver com a gente, o assistente começa a te perguntar sobre a loja.', 'legenda'));
+      return cartao;
+    }
+
+    // Com a ativacao terminada o passo vira so o registro de que foi feito:
+    // a conversa continua, inteira, no Assistente.
+    if (pronto) {
+      cartao.appendChild(el('p', 'Feito. O assistente já sabe o básico da sua loja.', 'legenda'));
       return cartao;
     }
 
@@ -4230,6 +4245,21 @@
       ]);
       campo.value = '';
       desenhar();
+
+      /*
+       * Sinal de que alguma coisa esta acontecendo.
+       *
+       * Ler o site da loja sao varias paginas, e a resposta do modelo vem
+       * depois disso: pode passar de meio minuto. Sem este sinal a tela fica
+       * parada, o lojista acha que travou e manda de novo.
+       */
+      var pensando = el('div', null, 'ac-pensando');
+      pensando.appendChild(el('span', null, 'ac-pontos'));
+      pensando.appendChild(el('span', /https?:\/\/|www\.|\.com|\.br/i.test(texto)
+        ? 'Lendo o site da sua loja. Isso leva alguns segundos.'
+        : 'Pensando...'));
+      mensagens.appendChild(pensando);
+      mensagens.scrollTop = mensagens.scrollHeight;
 
       api('/atendimento/chat', { method: 'POST', corpo: { texto: texto } })
         .then(function (dados) {
