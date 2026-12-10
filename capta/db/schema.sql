@@ -655,3 +655,18 @@ alter table contas add column if not exists relatorio_em timestamptz;
  * de abrir a assinatura nova no Asaas.
  */
 alter table contas add column if not exists faixa_solicitada text;
+
+/*
+ * O Capta ligado ou desligado por conta, quando a deducao erra.
+ *
+ * Ate aqui, "tem Capta" era deduzido: quem assina o Atende Ai e tem loja
+ * conectada ve as telas de captacao. A deducao erra no caso que mais acontece
+ * numa venda: a loja conectou uma loja no teste, meses atras, e agora compra
+ * so o Atende Ai. O painel dela anunciava um produto que ela nao comprou, com
+ * uma tabela de preco ao lado da que vale.
+ *
+ * Nulo quer dizer "decide sozinho", que e como todas as contas de hoje
+ * continuam. Verdadeiro e falso sao a palavra do operador, e ganham da
+ * deducao.
+ */
+alter table contas add column if not exists modulo_capta boolean;

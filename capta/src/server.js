@@ -1219,7 +1219,15 @@ app.get('/api/eu', async (req, res) => {
     },
     modulos: {
       atendimento: Boolean(req.conta.moduloAtendimento),
-      capta: !req.conta.moduloAtendimento || (await repo.contarConexoes(req.conta.id)) > 0,
+      /*
+       * A palavra do operador ganha da deducao. Sem ela, quem assina o Atende
+       * Ai e tem loja conectada ve as telas de captacao, que e o certo para
+       * quem usa os dois e errado para quem conectou uma loja no teste e
+       * meses depois comprou so o atendimento.
+       */
+      capta: req.conta.moduloCapta === null
+        ? !req.conta.moduloAtendimento || (await repo.contarConexoes(req.conta.id)) > 0
+        : req.conta.moduloCapta,
     },
   });
 });
@@ -2332,6 +2340,30 @@ app.post('/api/admin/contas/:id/cobranca', exigirOperador, async (req, res) => {
       explicacao: 'Confira os dados da conta no Asaas e tente de novo.',
     });
   }
+});
+
+/*
+ * Ligar ou desligar o Capta de uma conta.
+ *
+ * Existe porque a deducao erra na venda mais comum: a loja conectou uma loja
+ * no teste e meses depois comprou so o Atende Ai. O painel dela anunciava um
+ * produto que ela nao comprou, com uma tabela de preco ao lado da que vale.
+ *
+ * "auto" devolve para a deducao, e nao e o mesmo que desligar: desligar e
+ * decisao, auto e ausencia de decisao.
+ */
+app.post('/api/admin/contas/:id/capta', exigirOperador, async (req, res) => {
+  const pedido = (req.body || {}).capta;
+  if (!['sim', 'nao', 'auto'].includes(String(pedido))) {
+    return res.status(400).json({ erro: 'use sim, nao ou auto' });
+  }
+  const conta = await repo.buscarConta(req.params.id);
+  if (!conta) return res.status(404).json({ erro: 'nao encontrada' });
+
+  const valor = pedido === 'auto' ? null : pedido === 'sim';
+  const agora = await repo.definirModuloCapta(conta.id, valor);
+  log.info('capta.modulo', { conta_id: conta.id, capta: pedido });
+  res.json({ capta: agora.modulo_capta });
 });
 
 /*

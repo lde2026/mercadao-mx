@@ -2986,7 +2986,40 @@
             });
           }
 
+          /*
+           * O Capta da conta, em tres estados.
+           *
+           * "Auto" e o que toda conta e hoje: tem Capta se tiver loja
+           * conectada. Os outros dois sao a sua palavra, e e ela que decide
+           * quando a loja conectou algo no teste e depois comprou so o
+           * atendimento.
+           */
+          var ROTULO_CAPTA = { auto: 'Capta: auto', sim: 'Capta: ligado', nao: 'Capta: oculto' };
+          var estadoCapta = c.modulo_capta === null || c.modulo_capta === undefined
+            ? 'auto' : (c.modulo_capta ? 'sim' : 'nao');
+          var capta = el('button', ROTULO_CAPTA[estadoCapta], 'secundario');
+          capta.type = 'button';
+          capta.style.padding = '6px 10px';
+          capta.title = 'Auto: tem Capta se tiver loja conectada. Clique para alternar.';
+          if (estadoCapta === 'nao') capta.style.borderColor = 'var(--atencao)';
+          capta.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var ordem = ['auto', 'sim', 'nao'];
+            var proximo = ordem[(ordem.indexOf(estadoCapta) + 1) % ordem.length];
+            capta.disabled = true;
+            api('/admin/contas/' + c.id + '/capta', { method: 'POST', corpo: { capta: proximo } })
+              .then(function () {
+                estadoCapta = proximo;
+                c.modulo_capta = proximo === 'auto' ? null : proximo === 'sim';
+                capta.textContent = ROTULO_CAPTA[proximo];
+                capta.style.borderColor = proximo === 'nao' ? 'var(--atencao)' : '';
+              })
+              .catch(function (erro) { alert(erro.message); })
+              .then(function () { capta.disabled = false; });
+          });
+
           celulaModulo.appendChild(modulo);
+          celulaModulo.appendChild(capta);
           celulaModulo.appendChild(faixa);
           celulaModulo.appendChild(numero);
           if (confirmar) celulaModulo.appendChild(confirmar);

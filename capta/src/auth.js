@@ -72,6 +72,9 @@ export async function carregarConta(req, _res, proximo) {
         atendimentoRecado: sessao.atendimento_recado || null,
         whatsapp: sessao.whatsapp || null,
         faixaSolicitada: sessao.faixa_solicitada || null,
+        // null e "decide sozinho", e nao false: por isso nao passa por Boolean.
+        moduloCapta: sessao.modulo_capta === null || sessao.modulo_capta === undefined
+          ? null : Boolean(sessao.modulo_capta),
       };
       req.sessaoId = sessaoId;
       // Sessao de personificacao: quem investiga o log depois precisa saber

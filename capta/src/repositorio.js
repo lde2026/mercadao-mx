@@ -300,6 +300,23 @@ export function numeroCanonico(numero) {
   return d;
 }
 
+/**
+ * Liga, desliga, ou devolve o Capta para a deducao automatica.
+ *
+ * null nao e "desligado": e "decide sozinho", que e o estado de toda conta
+ * que ninguem tocou. Tratar os dois como a mesma coisa apagaria o Capta de
+ * todo mundo de uma vez.
+ */
+export async function definirModuloCapta(contaId, ligado) {
+  const valor = ligado === null || ligado === undefined ? null : Boolean(ligado);
+  const { rows } = await consultar(
+    `update contas set modulo_capta = $2, atualizado_em = now()
+      where id = $1 returning id, modulo_capta`,
+    [contaId, valor],
+  );
+  return rows[0] || null;
+}
+
 export async function definirNumeroAtendimento(contaId, numero) {
   const limpo = numeroCanonico(numero);
   const { rows } = await consultar(
@@ -370,7 +387,7 @@ export async function buscarSessao(id) {
     `select s.conta_id, s.operador_id, c.nome, c.email, c.teste_ate,
             c.modulo_atendimento, c.faixa_atendimento, c.numero_atendimento,
             c.numero_solicitado, c.atendimento_pausado, c.atendimento_recado,
-            c.whatsapp, c.faixa_solicitada
+            c.whatsapp, c.faixa_solicitada, c.modulo_capta
        from sessoes s join contas c on c.id = s.conta_id
       where s.id = $1 and s.expira_em > now()`,
     [id],
@@ -1052,7 +1069,7 @@ export async function listarContas() {
   const { rows } = await consultar(
     `select c.id, c.nome, c.email, c.criado_em,
             c.modulo_atendimento, c.faixa_atendimento, c.numero_atendimento, c.numero_solicitado,
-            c.whatsapp_phone_id,
+            c.whatsapp_phone_id, c.modulo_capta,
             a.plano, a.ciclo, a.origem,
             (select count(*)::int from leads l where l.conta_id = c.id
                and l.criado_em >= date_trunc('month', now())) as leads_mes,

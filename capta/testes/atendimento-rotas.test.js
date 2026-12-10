@@ -589,6 +589,56 @@ test('o Admin conta a recorrencia do Atende Ai pela faixa, separada do Capta', a
 });
 
 /*
+ * O Capta ligado e desligado a mao.
+ *
+ * A deducao erra na venda mais comum: a loja conectou uma loja no teste e
+ * meses depois comprou so o Atende Ai. O painel dela anunciava um produto que
+ * ela nao comprou, com uma tabela de preco ao lado da que vale.
+ *
+ * "auto" nao e o mesmo que desligado: auto e ausencia de decisao, e e o
+ * estado de toda conta que ninguem tocou.
+ */
+test('o operador decide se a conta ve o Capta, e auto nao e desligado', async () => {
+  // A conta A ja nasce com o modulo ligado; nenhum estado e mexido aqui, para
+  // os testes seguintes nao herdarem a arrumacao deste.
+  // Sem loja conectada e com o Atende Ai ligado, a deducao ja esconde.
+  const deduzido = await pedir('/api/eu', { cookie: contaA.cookie });
+  assert.equal(deduzido.json.modulos.capta, false);
+
+  const ligado = await pedir(`/api/admin/contas/${contaA.id}/capta`, {
+    metodo: 'POST', cookie: operador.cookie, corpo: { capta: 'sim' },
+  });
+  assert.equal(ligado.status, 200);
+  assert.equal(ligado.json.capta, true);
+
+  // A sessao le a conta a cada requisicao: vale sem precisar sair e entrar.
+  const comCapta = await pedir('/api/eu', { cookie: contaA.cookie });
+  assert.equal(comCapta.json.modulos.capta, true, 'a palavra do operador ganha da deducao');
+
+  const escondido = await pedir(`/api/admin/contas/${contaA.id}/capta`, {
+    metodo: 'POST', cookie: operador.cookie, corpo: { capta: 'nao' },
+  });
+  assert.equal(escondido.json.capta, false);
+  const semCapta = await pedir('/api/eu', { cookie: contaA.cookie });
+  assert.equal(semCapta.json.modulos.capta, false);
+
+  const auto = await pedir(`/api/admin/contas/${contaA.id}/capta`, {
+    metodo: 'POST', cookie: operador.cookie, corpo: { capta: 'auto' },
+  });
+  assert.equal(auto.json.capta, null, 'auto volta para a deducao, nao para desligado');
+
+  const torto = await pedir(`/api/admin/contas/${contaA.id}/capta`, {
+    metodo: 'POST', cookie: operador.cookie, corpo: { capta: 'talvez' },
+  });
+  assert.equal(torto.status, 400);
+
+  const lojista = await pedir(`/api/admin/contas/${contaA.id}/capta`, {
+    metodo: 'POST', cookie: contaB.cookie, corpo: { capta: 'nao' },
+  });
+  assert.equal(lojista.status, 403, 'lojista nao mexe no modulo de ninguem');
+});
+
+/*
  * O pedido de faixa.
  *
  * Pedir nao pode trocar: a faixa define quanto a loja paga, e o que o lojista
