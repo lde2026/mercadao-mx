@@ -174,7 +174,13 @@ export async function interpretar({
 
   const corpo = {
     model: MODELO,
-    max_tokens: 1500,
+    /*
+     * Teto alto porque no Opus 5.5 o raciocinio nao se desliga e ele gasta
+     * token de saida. Com 1500 a resposta acabava dentro do raciocinio, o
+     * JSON voltava vazio e o lojista via "tente de novo em um minuto" para
+     * sempre, sem nada no log dizendo o que tinha acontecido.
+     */
+    max_tokens: 8000,
     system: ativacao ? INSTRUCOES + INSTRUCOES_ATIVACAO : INSTRUCOES,
     // Esforco medio, e nao baixo como no redator: la o pior caso e uma
     // pergunta sem graca que o lojista reescreve. Aqui o pior caso e uma
@@ -218,6 +224,12 @@ export async function interpretar({
 
   const dados = await resposta.json();
   if (dados.stop_reason === 'refusal') throw new Error('pedido recusado');
+  // Nomear este caso: sem ele, estourar o teto chega na tela como a mesma
+  // falha generica de rede ou de chave, e ninguem sabe por onde procurar.
+  if (dados.stop_reason === 'max_tokens') {
+    log.erro('assistente.estourou', { conta_id: contaId });
+    throw new Error('resposta longa demais');
+  }
 
   const texto = (dados.content || [])
     .filter((b) => b && b.type === 'text')

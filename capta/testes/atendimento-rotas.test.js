@@ -589,6 +589,36 @@ test('o Admin conta a recorrencia do Atende Ai pela faixa, separada do Capta', a
 });
 
 /*
+ * Numero com um digito a mais.
+ *
+ * Aconteceu numa ativacao de verdade: o numero entrou com doze digitos e sem
+ * o 55, passou pela validacao de tamanho, e a tela mostrou "+4 19 92577-2913",
+ * um pais de um digito que nao existe. O agente nunca receberia conversa ali,
+ * e nada na tela dizia por que.
+ */
+test('numero que nao tem forma de WhatsApp brasileiro e recusado na hora', async () => {
+  const demais = await pedir('/api/atendimento/numero', {
+    metodo: 'POST', cookie: contaA.cookie, corpo: { numero: '419925772913' },
+  });
+  assert.equal(demais.status, 400);
+  assert.match(demais.json.explicacao, /8 ou 9 dígitos/);
+
+  const curto = await pedir('/api/atendimento/numero', {
+    metodo: 'POST', cookie: contaA.cookie, corpo: { numero: '419' },
+  });
+  assert.equal(curto.status, 400);
+
+  // Os tres jeitos que o lojista escreve o numero dele continuam entrando.
+  for (const forma of ['41 99257-7291', '5541992577291', '(41) 9925-7291']) {
+    const ok = await pedir('/api/atendimento/numero', {
+      metodo: 'POST', cookie: contaA.cookie, corpo: { numero: forma },
+    });
+    assert.equal(ok.status, 200, `recusou ${forma}`);
+    assert.ok(ok.json.solicitado.startsWith('55'));
+  }
+});
+
+/*
  * O Capta ligado e desligado a mao.
  *
  * A deducao erra na venda mais comum: a loja conectou uma loja no teste e

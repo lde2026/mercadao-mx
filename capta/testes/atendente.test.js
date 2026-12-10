@@ -319,6 +319,29 @@ test('sem chave no servidor a rota recusa em vez de fingir', async () => {
   }
 });
 
+/*
+ * Resposta cortada no teto de saida.
+ *
+ * No Opus 5.5 o raciocinio nao se desliga e gasta token de saida, entao um
+ * teto baixo devolve 200 com o texto vazio. Sem nomear este caso, ele chega
+ * na tela como a mesma falha generica de rede ou de chave, e nao ha por onde
+ * comecar a procurar.
+ */
+test('estourar o teto de saida vira erro com nome, e nao falha generica', async () => {
+  resposta = { corpo: { content: [], stop_reason: 'max_tokens' } };
+  const r = await pedir('/api/atendimento/chat', {
+    metodo: 'POST', cookie: lojista.cookie, corpo: { texto: 'mude o prazo de entrega' },
+  });
+  assert.equal(r.status, 502, 'o lojista ve que nao deu, e nao uma proposta inventada');
+
+  const guardadas = await consultar(
+    `select papel from base_mensagens where conta_id = $1 order by criado_em desc limit 1`,
+    [lojista.id],
+  );
+  assert.equal(guardadas.rows[0].papel, 'lojista',
+    'a fala dele fica guardada; o que nao veio nao vira mensagem do assistente');
+});
+
 test.after(async () => {
   servidor.close();
   falso.close();

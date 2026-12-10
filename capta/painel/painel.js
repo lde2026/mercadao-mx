@@ -3729,9 +3729,13 @@
   }
 
   /** 5541999998888 vira +55 41 99999-8888, que e como ele reconhece o proprio numero. */
+  /*
+   * So formata o que tem forma de numero brasileiro. Fora disso devolve o
+   * que veio: inventar "+4 19 ..." esconde o erro em vez de mostrar.
+   */
   function numeroBonito(cru) {
     var d = String(cru || '').replace(/\D/g, '');
-    if (d.length < 12) return cru;
+    if ((d.length !== 12 && d.length !== 13) || d.slice(0, 2) !== '55') return cru;
     var pais = d.slice(0, d.length - 11);
     var ddd = d.slice(-11, -9);
     var meio = d.slice(-9, -4);

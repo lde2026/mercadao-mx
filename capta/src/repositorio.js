@@ -292,6 +292,19 @@ export function soDigitos(numero) {
  * nenhum. O pais entra fixo porque o produto e vendido no Brasil; no dia de
  * vender fora isto vira campo, e nao condicional espalhada pelo codigo.
  */
+/*
+ * O numero tem cara de WhatsApp brasileiro?
+ *
+ * Depois de canonizado sao 55 mais DDD mais 8 ou 9 digitos: 12 ou 13 ao
+ * todo. Sem esta conferencia, um digito a mais passava inteiro e so aparecia
+ * na tela como "+4 19 92577-2913", um pais de um digito que nao existe. O
+ * agente nunca receberia conversa nesse numero, e nada diria por que.
+ */
+export function ehNumeroBrasileiro(numero) {
+  const d = numeroCanonico(numero);
+  return (d.length === 12 || d.length === 13) && d.startsWith('55');
+}
+
 export function numeroCanonico(numero) {
   const d = soDigitos(numero);
   if (!d) return '';

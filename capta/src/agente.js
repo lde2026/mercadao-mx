@@ -92,12 +92,21 @@ export async function responder({ base, historico = [], pergunta, contaId = null
 
   const corpo = {
     model: MODELO,
-    max_tokens: 600,
+    max_tokens: 1000,
     system: instrucoes(base),
     // Esforco baixo: a resposta e curta e sai de fatos que ja estao prontos
     // no prompt. O que protege o cliente aqui e a regra de nao inventar, nao
     // o tempo de pensamento, e cada mensagem dessas e paga.
     output_config: { effort: 'low' },
+    /*
+     * Raciocinio desligado, o que o Haiku 5.5 aceita em esforco baixo.
+     *
+     * Sao duas ou tres frases tiradas de fatos ja prontos no prompt: nao ha
+     * o que raciocinar. Ligado, ele comia o teto de saida antes de escrever
+     * a resposta e o cliente final ficava sem resposta nenhuma, com a loja
+     * pagando a mensagem do mesmo jeito.
+     */
+    thinking: { type: 'disabled' },
     messages: [...conversa, { role: 'user', content: String(pergunta || '').slice(0, 2000) }],
   };
 
@@ -119,6 +128,10 @@ export async function responder({ base, historico = [], pergunta, contaId = null
 
   const dados = await resposta.json();
   if (dados.stop_reason === 'refusal') throw new Error('resposta recusada');
+  if (dados.stop_reason === 'max_tokens') {
+    log.erro('agente.estourou', { conta_id: contaId });
+    throw new Error('resposta longa demais');
+  }
 
   const texto = (dados.content || [])
     .filter((b) => b && b.type === 'text')

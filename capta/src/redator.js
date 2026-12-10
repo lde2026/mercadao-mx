@@ -126,7 +126,8 @@ export async function sugerirFluxo({ loja, descricao, contaId = null }) {
 
   const corpo = {
     model: MODELO,
-    max_tokens: 2000,
+    // Mesmo motivo do atendente: no Opus 5.5 o raciocinio consome saida.
+    max_tokens: 8000,
     system: INSTRUCOES,
     // Tarefa curta e de formato fechado: esforco baixo responde em segundos e
     // custa uma fracao, e o lojista esta esperando na tela.

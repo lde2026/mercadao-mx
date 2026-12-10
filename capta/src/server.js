@@ -1390,6 +1390,12 @@ app.post('/api/atendimento/numero', exigirAtendimento, async (req, res) => {
   if (numero.length < 10) {
     return res.status(400).json({ erro: 'informe o WhatsApp com DDD' });
   }
+  if (!repo.ehNumeroBrasileiro(numero)) {
+    return res.status(400).json({
+      erro: 'esse número não parece um WhatsApp brasileiro',
+      explicacao: 'Confira: são o DDD e mais 8 ou 9 dígitos. Um dígito a mais passa despercebido e o agente nunca recebe conversa nenhuma.',
+    });
+  }
   const agora = await repo.pedirNumeroAtendimento(req.conta.id, numero);
   if (!agora) return res.status(404).json({ erro: 'conta nao encontrada' });
   log.info('atendimento.numero_pedido', { conta_id: req.conta.id });
