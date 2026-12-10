@@ -75,6 +75,7 @@ export async function carregarConta(req, _res, proximo) {
         // null e "decide sozinho", e nao false: por isso nao passa por Boolean.
         moduloCapta: sessao.modulo_capta === null || sessao.modulo_capta === undefined
           ? null : Boolean(sessao.modulo_capta),
+        cortesiaAte: sessao.atendimento_cortesia_ate || null,
       };
       req.sessaoId = sessaoId;
       // Sessao de personificacao: quem investiga o log depois precisa saber

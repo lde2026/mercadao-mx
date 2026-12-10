@@ -75,6 +75,7 @@
     // Faltava: os cartoes do Atende Ai ja pediam 'chat' e vinham com a bolha
     // vazia, um circulo sem desenho nenhum no meio do painel.
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8"/><path d="M8 12h5"/>',
+    presente: '<path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/>',
   };
 
   function icone(nome) {
@@ -371,6 +372,27 @@
     var c = dados.consumo || {};
     var pausado = dados.pausa && dados.pausa.pausado;
     var cartoes = [];
+
+    /*
+     * A cortesia aparece como cartao, e nao escondida no Financeiro: quem
+     * ganhou dois meses precisa saber quando eles acabam, e descobrir isso
+     * pela primeira fatura e a pior forma.
+     */
+    var cortesiaAte = (dados.prontidao || {}).cortesiaAte;
+    if (cortesiaAte) {
+      var ate = new Date(cortesiaAte);
+      var dias = Math.ceil((ate - new Date()) / 86400000);
+      cartoes.push(cartaoNumero({
+        rotulo: 'Atende Aí liberado',
+        valor: dias > 0 ? dias + (dias === 1 ? ' dia' : ' dias') : 'Período acabou',
+        nomeIcone: 'presente', tom: dias > 7 ? 'bom' : 'ruim',
+        detalhe: dias > 0
+          ? 'sem cobrança até ' + ate.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+          : 'a mensalidade começa agora',
+        rodape: { texto: 'Ver os planos', acao: 'Abrir' },
+        aoClicarRodape: function () { location.hash = '#/financeiro'; },
+      }));
+    }
 
     // As conversas vem antes do consumo: quem precisa do lojista hoje e mais
     // urgente que quanto sobrou do plano.
@@ -2884,6 +2906,7 @@
                 faixa.hidden = !r.atendimento;
                 numero.hidden = !r.atendimento;
                 if (confirmar) confirmar.hidden = !r.atendimento;
+                cortesia.hidden = !r.atendimento;
                 if (r.faixa) faixa.value = r.faixa;
               })
               .catch(function (erro) { alert(erro.message); })
@@ -3018,7 +3041,42 @@
               .then(function () { capta.disabled = false; });
           });
 
+          /*
+           * A cortesia do Atende Ai.
+           *
+           * O botao mostra a data quando existe, porque "liberado ate quando"
+           * e a pergunta que se faz ao abrir a lista, e nao "esta liberado".
+           */
+          function rotuloCortesia(ate) {
+            if (!ate) return 'Cortesia';
+            return 'Grátis até ' + new Date(ate).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+          }
+          var cortesia = el('button', rotuloCortesia(c.atendimento_cortesia_ate), 'secundario');
+          cortesia.type = 'button';
+          cortesia.style.padding = '6px 10px';
+          if (c.atendimento_cortesia_ate) cortesia.style.borderColor = 'var(--bom)';
+          cortesia.hidden = !c.modulo_atendimento;
+          cortesia.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var resposta = prompt('Liberar o Atende Aí de ' + c.nome
+              + ' por quantos dias?\n\nZero tira a cortesia. Nada é cortado quando vence: '
+              + 'a data serve para lembrar que a cobrança começa.', '60');
+            if (resposta === null) return;
+            cortesia.disabled = true;
+            api('/admin/contas/' + c.id + '/cortesia', {
+              method: 'POST', corpo: { dias: resposta },
+            })
+              .then(function (r) {
+                c.atendimento_cortesia_ate = r.cortesiaAte;
+                cortesia.textContent = rotuloCortesia(r.cortesiaAte);
+                cortesia.style.borderColor = r.cortesiaAte ? 'var(--bom)' : '';
+              })
+              .catch(function (erro) { alert(erro.message); })
+              .then(function () { cortesia.disabled = false; });
+          });
+
           celulaModulo.appendChild(modulo);
+          celulaModulo.appendChild(cortesia);
           celulaModulo.appendChild(capta);
           celulaModulo.appendChild(faixa);
           celulaModulo.appendChild(numero);
@@ -4298,11 +4356,17 @@
       campo('E-mail de login (não muda por aqui)', 'email', conta.email, 'email').disabled = true;
       campo('E-mail que recebe os avisos de lead e cobrança', 'emailAviso', conta.email_aviso, 'email', 'Vazio = o e-mail de login');
       campo('WhatsApp da loja, com DDD', 'whatsapp', conta.whatsapp, 'tel', 'Ex.: 41999990000');
-      form.appendChild(el('p', 'O WhatsApp aparece como botão na tela final do chat quando o benefício e diagnóstico, especialista ou consultoria.', 'hora'));
+      // As duas linhas abaixo falam do chat do site e de lead, que sao do
+      // Capta. Numa conta de atendimento elas descrevem telas que ela nao tem.
+      var temCaptaAqui = !eu || !eu.modulos || eu.modulos.capta !== false;
+      if (temCaptaAqui) {
+        form.appendChild(el('p', 'O WhatsApp aparece como botão na tela final do chat quando o benefício e diagnóstico, especialista ou consultoria.', 'hora'));
+      }
       var linha = el('label', null, 'linha-check');
       var check = el('input'); check.type = 'checkbox'; check.name = 'avisarLead'; check.checked = conta.avisar_lead !== false;
       linha.appendChild(check);
       linha.appendChild(document.createTextNode('Receber um e-mail a cada lead novo'));
+      linha.hidden = !temCaptaAqui;
       form.appendChild(linha);
 
       var linhaRel = el('label', null, 'linha-check');
@@ -4419,6 +4483,14 @@
       var doCapta = document.querySelectorAll('.item-capta');
       for (var i = 0; i < doCapta.length; i += 1) doCapta[i].hidden = !temCapta;
 
+      /*
+       * A busca procura lead, e lead e do Capta. Numa conta de atendimento
+       * ela e uma caixa no topo da tela que nunca acha nada: pior que estar
+       * ausente, porque o lojista tenta usar.
+       */
+      var caixaBusca = document.querySelector('.busca');
+      if (caixaBusca) caixaBusca.hidden = !temCapta;
+
       var faixa = document.getElementById('faixa');
       if (dados.aviso) {
         faixa.textContent = dados.aviso.texto;
@@ -4428,7 +4500,14 @@
         faixa.hidden = true;
       }
 
-      var plano = dados.assinatura ? dados.planos[dados.assinatura.plano] : null;
+      /*
+       * O cartao de plano no rodape do menu e do Capta: ele fala de plano de
+       * leads e de rastreamento de navegacao. Numa conta que comprou so o
+       * atendimento, ele anuncia um produto que ela nao tem, bem embaixo do
+       * menu em que esse produto ja foi escondido.
+       */
+      var plano = temCapta && dados.assinatura ? dados.planos[dados.assinatura.plano] : null;
+      document.getElementById('cartao-plano').hidden = true;
       if (plano) {
         document.getElementById('rotulo-plano').textContent = 'Plano ' + plano.nome;
         document.getElementById('texto-plano').textContent = plano.rastreamento

@@ -387,7 +387,7 @@ export async function buscarSessao(id) {
     `select s.conta_id, s.operador_id, c.nome, c.email, c.teste_ate,
             c.modulo_atendimento, c.faixa_atendimento, c.numero_atendimento,
             c.numero_solicitado, c.atendimento_pausado, c.atendimento_recado,
-            c.whatsapp, c.faixa_solicitada, c.modulo_capta
+            c.whatsapp, c.faixa_solicitada, c.modulo_capta, c.atendimento_cortesia_ate
        from sessoes s join contas c on c.id = s.conta_id
       where s.id = $1 and s.expira_em > now()`,
     [id],
@@ -1069,7 +1069,7 @@ export async function listarContas() {
   const { rows } = await consultar(
     `select c.id, c.nome, c.email, c.criado_em,
             c.modulo_atendimento, c.faixa_atendimento, c.numero_atendimento, c.numero_solicitado,
-            c.whatsapp_phone_id, c.modulo_capta,
+            c.whatsapp_phone_id, c.modulo_capta, c.atendimento_cortesia_ate,
             a.plano, a.ciclo, a.origem,
             (select count(*)::int from leads l where l.conta_id = c.id
                and l.criado_em >= date_trunc('month', now())) as leads_mes,
@@ -1499,4 +1499,37 @@ export async function pedirFaixa(contaId, faixa) {
     [contaId, faixa],
   );
   return rows[0] || null;
+}
+
+/**
+ * Libera o Atende Ai como cortesia ate uma data.
+ *
+ * Dias zero ou negativo tira a cortesia, em vez de gravar uma data no
+ * passado: "sem cortesia" e um estado, nao uma data vencida.
+ */
+export async function definirCortesiaAtendimento(contaId, dias) {
+  const n = Math.trunc(Number(dias) || 0);
+  const { rows } = await consultar(
+    n > 0
+      ? `update contas set atendimento_cortesia_ate = (current_date + $2::int),
+                atualizado_em = now()
+          where id = $1 returning id, nome, atendimento_cortesia_ate`
+      : `update contas set atendimento_cortesia_ate = null, atualizado_em = now()
+          where id = $1 returning id, nome, atendimento_cortesia_ate`,
+    n > 0 ? [contaId, n] : [contaId],
+  );
+  return rows[0] || null;
+}
+
+/** As cortesias que venceram e ainda nao foram avisadas. Vai para a tarefa. */
+export async function cortesiasVencidas() {
+  const { rows } = await consultar(
+    `select id, nome, faixa_atendimento, atendimento_cortesia_ate
+       from contas
+      where modulo_atendimento = true
+        and atendimento_cortesia_ate is not null
+        and atendimento_cortesia_ate < current_date
+      limit 100`,
+  );
+  return rows;
 }

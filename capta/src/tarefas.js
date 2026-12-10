@@ -7,7 +7,7 @@ import { enviar, cupomAtrasado, clienteEsperando, resumoSemanal } from './email.
 import { resumoDaSemana, valeMandar } from './relatorio.js';
 import * as repo from './repositorio.js';
 import { credenciaisProntas } from './credenciais.js';
-import { avisarCobranca } from './avisos.js';
+import { avisarCobranca, avisarOperador } from './avisos.js';
 import * as asaas from './billing/asaas.js';
 import * as atendeai from './billing/atendeai.js';
 
@@ -220,6 +220,7 @@ export function agendar() {
   setInterval(() => { avisarConversasParadas().catch(() => {}); }, 10 * 60 * 1000).unref();
   // De hora em hora, e a propria tarefa decide se e a janela de segunda.
   setInterval(() => { enviarResumosDaSemana().catch(() => {}); }, 3600 * 1000).unref();
+  setInterval(() => { avisarCortesiasVencidas().catch(() => {}); }, 6 * 3600 * 1000).unref();
   log.info('tarefas.agendadas', { varredura_minutos: MINUTOS_VARREDURA });
 }
 
@@ -363,4 +364,47 @@ export async function enviarResumosDaSemana(agora = new Date()) {
   }
 
   return { enviados };
+}
+
+/**
+ * Avisa o operador quando uma cortesia do Atende Ai vence.
+ *
+ * Nada e cortado: o agente continua respondendo o cliente final, que nao tem
+ * nada a ver com o combinado comercial. O que este aviso evita e cortesia de
+ * sessenta dias virar cortesia para sempre porque ninguem lembrou de comecar
+ * a cobrar.
+ *
+ * Uma vez por mes por conta, e nao a cada rodada: a data fica vencida para
+ * sempre, e um aviso por hora sobre a mesma conta vira ruido que ninguem le.
+ */
+export async function avisarCortesiasVencidas() {
+  const vencidas = await repo.cortesiasVencidas();
+  let avisadas = 0;
+
+  for (const conta of vencidas) {
+    try {
+      const novo = await repo.alertarUmaVezNoMes({
+        contaId: conta.id,
+        tipo: 'cortesia_vencida',
+        gravidade: 'aviso',
+        mensagem: `A cortesia do Atende Ai de ${conta.nome} venceu.`
+          + ' O agente continua respondendo; falta comecar a cobrar.',
+        dados: { faixa: conta.faixa_atendimento || 'sem faixa' },
+      });
+      if (!novo) continue;
+      await avisarOperador({
+        contaId: conta.id,
+        tipo: 'cortesia_vencida',
+        mensagem: `A cortesia do Atende Ai de ${conta.nome} venceu em `
+          + `${new Date(conta.atendimento_cortesia_ate).toLocaleDateString('pt-BR')}.`
+          + ' O agente continua respondendo; falta abrir a cobranca.',
+        dados: { faixa: conta.faixa_atendimento || 'sem faixa' },
+      });
+      avisadas += 1;
+    } catch (erro) {
+      log.aviso('cortesia.aviso_falhou', { conta_id: conta.id, motivo: erro.message });
+    }
+  }
+
+  return { avisadas };
 }

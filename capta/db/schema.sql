@@ -670,3 +670,17 @@ alter table contas add column if not exists faixa_solicitada text;
  * deducao.
  */
 alter table contas add column if not exists modulo_capta boolean;
+
+/*
+ * Ate quando o Atende Ai e cortesia para esta conta.
+ *
+ * Separado de teste_ate de proposito. Aquele e o teste do Capta, e e ele que
+ * a regua le para tirar o widget da loja quando vence. Misturar os dois faria
+ * uma cortesia de atendimento mexer no que acontece com a loja do cliente.
+ *
+ * Aqui nada e cortado quando vence: o agente continua respondendo. O que a
+ * data faz e lembrar os dois lados de que a cobranca comeca, e avisar o
+ * operador, para cortesia de 60 dias nao virar cortesia para sempre por
+ * esquecimento.
+ */
+alter table contas add column if not exists atendimento_cortesia_ate date;

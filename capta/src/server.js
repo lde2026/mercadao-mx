@@ -1334,6 +1334,7 @@ app.get('/api/atendimento', exigirAtendimento, async (req, res) => {
       // O que falta, por nome de campo: a tela precisa dizer qual, nao so
       // que falta alguma coisa.
       falta: atendimento.faltaNaBase(atendimento.conteudo(linha)),
+      cortesiaAte: req.conta.cortesiaAte,
       atendendo: Boolean(consumo.atualizado_em),
     },
     assistente: temAssistente(),
@@ -2340,6 +2341,27 @@ app.post('/api/admin/contas/:id/cobranca', exigirOperador, async (req, res) => {
       explicacao: 'Confira os dados da conta no Asaas e tente de novo.',
     });
   }
+});
+
+/*
+ * Liberar o Atende Ai como cortesia ate uma data.
+ *
+ * Nada e cortado quando vence: o agente continua respondendo. A data existe
+ * para lembrar os dois lados de que a cobranca comeca, e para o operador ser
+ * avisado, senao cortesia de sessenta dias vira cortesia para sempre por
+ * esquecimento de quem vendeu.
+ */
+app.post('/api/admin/contas/:id/cortesia', exigirOperador, async (req, res) => {
+  const dias = Math.trunc(Number((req.body || {}).dias));
+  if (!Number.isFinite(dias) || dias < 0 || dias > 365) {
+    return res.status(400).json({ erro: 'dias entre 0 e 365' });
+  }
+  const conta = await repo.buscarConta(req.params.id);
+  if (!conta) return res.status(404).json({ erro: 'nao encontrada' });
+
+  const agora = await repo.definirCortesiaAtendimento(conta.id, dias);
+  log.info('atendeai.cortesia', { conta_id: conta.id, dias });
+  res.json({ cortesiaAte: agora.atendimento_cortesia_ate });
 });
 
 /*
