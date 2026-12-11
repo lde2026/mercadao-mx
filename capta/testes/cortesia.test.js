@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepararBanco, contaDeTeste } from './ajuda.js';
+import { prepararBanco, contaDeTeste, conexaoDeTeste } from './ajuda.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OPERADOR_EMAILS = 'contato@lojadoecommerce.com.br';
@@ -107,6 +107,43 @@ test('dias fora da faixa sao recusados, e lojista nao libera cortesia', async ()
     body: JSON.stringify({ dias: 60 }),
   });
   assert.equal(dele.status, 401, 'sem sessao nao se libera nada');
+});
+
+/*
+ * A faixa de teste do Capta numa conta que so tem atendimento.
+ *
+ * "Seu teste de 7 dias acabou e o chat saiu do ar na loja" anuncia o fim de
+ * um produto que ela nao tem, e contradiz na mesma tela a cortesia de
+ * sessenta dias que ela acabou de ganhar. Fatura em aberto e outra coisa:
+ * aquilo e dinheiro, e vale para os dois produtos.
+ */
+test('o aviso de teste do Capta nao aparece para quem so tem atendimento', async () => {
+  const entrar = await fetch(`${base}/api/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'lincoln@teste.local', senha: 'senha-de-teste-123' }),
+  });
+  const dela = entrar.headers.get('set-cookie').split(';')[0];
+
+  /*
+   * O estado real da loja que levou a isto: ela experimentou o Capta meses
+   * atras, o teste venceu, e a loja conectada daquela epoca continua la. E
+   * essa loja conectada que faz a deducao dizer que ela tem Capta.
+   */
+  await conexaoDeTeste(loja.id, 'nuvemshop', 'Lincoln Joias');
+  await consultar(
+    `update contas set teste_ate = current_date - 30, modulo_capta = null where id = $1`,
+    [loja.id],
+  );
+  const comCapta = await fetch(`${base}/api/eu`, { headers: { Cookie: dela } });
+  const antes = await comCapta.json();
+  assert.ok(antes.aviso, 'com loja conectada, a deducao ainda manda a faixa');
+
+  await consultar(`update contas set modulo_capta = false where id = $1`, [loja.id]);
+  const semCapta = await fetch(`${base}/api/eu`, { headers: { Cookie: dela } });
+  const depois = await semCapta.json();
+  assert.equal(depois.aviso, null, 'produto que ela nao tem nao anuncia fim de teste');
+  assert.equal(depois.modulos.capta, false);
 });
 
 test.after(async () => {

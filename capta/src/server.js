@@ -1188,14 +1188,34 @@ app.get('/api/eu', async (req, res) => {
       base: baseDaParaAtender(await atendimento.base(req.conta.id)),
     }
     : null;
+
+  /*
+   * A palavra do operador ganha da deducao. Sem ela, quem assina o Atende
+   * Ai e tem loja conectada ve as telas de captacao, que e o certo para quem
+   * usa os dois e errado para quem conectou uma loja no teste e meses depois
+   * comprou so o atendimento.
+   */
+  const temCapta = req.conta.moduloCapta === null
+    ? !req.conta.moduloAtendimento || (await repo.contarConexoes(req.conta.id)) > 0
+    : req.conta.moduloCapta;
+
+  /*
+   * Cota e teste falam de lead e do chat do site: sao do Capta.
+   *
+   * Numa conta que comprou so o atendimento, "seu teste de 7 dias acabou e o
+   * chat saiu do ar na loja" anuncia o fim de um produto que ela nao tem, e
+   * contradiz na mesma tela a cortesia de sessenta dias que ela acabou de
+   * ganhar. Fatura em aberto continua aparecendo para todo mundo: aquilo e
+   * dinheiro, e vale para os dois produtos.
+   */
+  const aviso = avisoDeCobranca(req.acesso)
+    || (temCapta ? (avisoDeCota(req.acesso) || avisoDeTeste(req.acesso)) : null);
+
   res.json({
     conta: { ...req.conta, operador: ehOperador(req.conta.email) },
     assinatura,
     acesso: req.acesso,
-    // Ordem de gravidade: fatura em aberto corta mais que cota, que corta
-    // mais que teste acabando. So o primeiro aparece, para a faixa do painel
-    // nao virar mural.
-    aviso: avisoDeCobranca(req.acesso) || avisoDeCota(req.acesso) || avisoDeTeste(req.acesso),
+    aviso,
     planos: PLANOS,
     // O painel so desenha o assistente quando ele existe de verdade. Botao que
     // responde "nao configurado" e pior que botao nenhum.
@@ -1219,15 +1239,7 @@ app.get('/api/eu', async (req, res) => {
     },
     modulos: {
       atendimento: Boolean(req.conta.moduloAtendimento),
-      /*
-       * A palavra do operador ganha da deducao. Sem ela, quem assina o Atende
-       * Ai e tem loja conectada ve as telas de captacao, que e o certo para
-       * quem usa os dois e errado para quem conectou uma loja no teste e
-       * meses depois comprou so o atendimento.
-       */
-      capta: req.conta.moduloCapta === null
-        ? !req.conta.moduloAtendimento || (await repo.contarConexoes(req.conta.id)) > 0
-        : req.conta.moduloCapta,
+      capta: temCapta,
     },
   });
 });
